@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery Sales Per Piece</title>
+<style>
+body { font-family: Arial; padding: 20px; background-color:#f0f7ff; color:#333; }
+h2 { color:#2980b9; }
+table { width:100%; border-collapse:collapse; margin-bottom:20px; background-color:#f2f9ff; box-shadow:0 0 8px rgba(0,0,0,0.1);}
+th, td { border:1px solid #3498db; padding:8px; text-align:center; }
+th { background-color:#3498db; color:white; }
+td input { padding:4px; text-align:center; border-radius:4px; border:1px solid #ccc; }
+input.nameInput { width:180px; text-align:left; font-weight:bold; }
+button { padding:6px 12px; margin:3px; border:none; border-radius:4px; cursor:pointer; font-weight:bold; }
+button.add { background-color:#27ae60; color:white; }
+button.delete { background-color:#c0392b; color:white; }
+.summary-box { border:2px solid #3498db; padding:8px; display:flex; justify-content:space-between; font-weight:bold; background-color:#f2f9ff; margin-top:10px;}
+.summary-box div { margin:0 5px; }
+a { display:inline-block; margin-bottom:15px; background-color:#2980b9; color:white; padding:8px 12px; border-radius:5px; text-decoration:none; }
+</style>
+</head>
+<body>
+
+<h2>Bakery Sales Calculator (Per Piece)</h2>
+<a href="tray.html">Go to Tray Sales</a>
+
+<h3>Products (Per Piece)</h3>
+<table id="pieceTable">
+<thead>
+<tr>
+<th>Item</th>
+<th>Starting Stock</th>
+<th>Remaining Stock</th>
+<th>Sold</th>
+<th>Price/pc</th>
+<th>Total Sales</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+<button class="add" onclick="addPieceProduct()">Add Product</button>
+
+<h3>Expenses</h3>
+<table id="expensesTable">
+<thead>
+<tr>
+<th>Expense Name</th>
+<th>Amount</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody></tbody>
+<tfoot>
+<tr>
+<th>Total Expenses</th>
+<th id="totalExpensesFooter">₱0.00</th>
+<th></th>
+</tr>
+</tfoot>
+</table>
+<button class="add" onclick="addExpense()">Add Expense</button>
+
+<div class="summary-box">
+<div id="totalSales">Total Sales: ₱0.00</div>
+<div id="totalExpenses">Total Expenses: ₱0.00</div>
+<div id="netSales">Net Sales: ₱0.00</div>
+</div>
+
+<script>
+let pieceProducts = [];
+let expenses = [];
+
+function loadData() {
+    const savedPiece = localStorage.getItem('pieceProducts');
+    const savedExpenses = localStorage.getItem('pieceExpenses');
+    if(savedPiece) pieceProducts = JSON.parse(savedPiece);
+    else pieceProducts = [
+        {name:"Pandesal", start:300, remain:0, price:2, total:0},
+        {name:"Ensaymada", start:50, remain:0, price:15, total:0}
+    ];
+    if(savedExpenses) expenses = JSON.parse(savedExpenses);
+    else expenses = [];
+}
+
+function saveData() {
+    localStorage.setItem('pieceProducts', JSON.stringify(pieceProducts));
+    localStorage.setItem('pieceExpenses', JSON.stringify(expenses));
+}
+
+function renderPieceTable() {
+    const tbody = document.querySelector("#pieceTable tbody");
+    tbody.innerHTML = "";
+    pieceProducts.forEach((p, idx)=>{
+        const sold = Math.max(0, p.start - p.remain);
+        const row = document.createElement("tr");
+        row.innerHTML = `
+            <td><input type="text" class="nameInput" value="${p.name}" onchange="updatePieceProduct(${idx}, 'name', this.value)"></td>
+            <td><input type="number" value="${p.start}" onchange="updatePieceProduct(${idx}, 'start', this.value)"></td>
+            <td><input type="number" value="${p.remain}" onchange="updatePieceProduct(${idx}, 'remain', this.value)"></td>
+            <td>${sold}</td>
+            <td><input type="number" value="${p.price}" onchange="updatePieceProduct(${idx}, 'price', this.value)"></td>
+            <td>₱${(sold * p.price).toFixed(2)}</td>
+            <td><button class="delete" onclick="deletePieceProduct(${idx})">Delete</button></td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function renderExpenses() {
+    const tbody = document.querySelector("#expensesTable tbody");
+    tbody.innerHTML = "";
+    expenses.forEach((e, idx)=>{
+        const row = document.createElement("tr");
+        row.innerHTML = `
+            <td><input type="text" value="${e.name}" onchange="updateExpense(${idx}, 'name', this.value)"></td>
+            <td><input type="number" value="${e.amount}" onchange="updateExpense(${idx}, 'amount', this.value)"></td>
+            <td><button class="delete" onclick="deleteExpense(${idx})">Delete</button></td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function compute() {
+    let totalSales = 0;
+    pieceProducts.forEach(p=>{
+        const sold = Math.max(0, p.start - p.remain);
+        p.total = sold * p.price;
+        totalSales += p.total;
+    });
+
+    let totalExpenses = expenses.reduce((sum,e)=>sum+e.amount,0);
+    const netSales = totalSales - totalExpenses;
+
+    document.getElementById("totalSales").innerText = "Total Sales: ₱" + totalSales.toFixed(2);
+    document.getElementById("totalExpenses").innerText = "Total Expenses: ₱" + totalExpenses.toFixed(2);
+    document.getElementById("netSales").innerText = "Net Sales: ₱" + netSales.toFixed(2);
+
+    // Footer of Expenses table
+    document.getElementById("totalExpensesFooter").innerText = "₱" + totalExpenses.toFixed(2);
+
+    renderPieceTable();
+    renderExpenses();
+    saveData();
+}
+
+// Piece product functions
+function addPieceProduct() { pieceProducts.push({name:"New Item", start:0, remain:0, price:0, total:0}); compute();}
+function updatePieceProduct(idx, field, value){ if(field==="name") pieceProducts[idx][field]=value; else pieceProducts[idx][field]=parseFloat(value)||0; compute();}
+function deletePieceProduct(idx){ pieceProducts.splice(idx,1); compute(); }
+
+// Expense functions
+function addExpense() { expenses.push({name:"", amount:0}); compute();}
+function updateExpense(idx, field, value){ if(field==="name") expenses[idx][field]=value; else expenses[idx][field]=parseFloat(value)||0; compute();}
+function deleteExpense(idx){ expenses.splice(idx,1); compute(); }
+
+loadData();
+compute();
+</script>
+
+</body>
+</html>
